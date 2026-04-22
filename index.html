@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAE Math Quiz</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #020617; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type=number] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+
+    const QUESTIONS = [
+      { q: "5 + 3", a: 8 },   { q: "9 − 4", a: 5 },   { q: "7 + 6", a: 13 },
+      { q: "15 − 8", a: 7 },  { q: "4 × 3", a: 12 },  { q: "20 ÷ 4", a: 5 },
+      { q: "8 + 12", a: 20 }, { q: "17 − 9", a: 8 },  { q: "6 × 4", a: 24 },
+      { q: "30 ÷ 6", a: 5 },  { q: "13 + 7", a: 20 }, { q: "25 − 11", a: 14 },
+      { q: "5 × 8", a: 40 },  { q: "27 ÷ 3", a: 9 },  { q: "9 + 14", a: 23 },
+      { q: "32 − 15", a: 17 },{ q: "7 × 6", a: 42 },  { q: "48 ÷ 8", a: 6 },
+      { q: "22 + 18", a: 40 },{ q: "40 − 23", a: 17 },{ q: "3 × 9", a: 27 },
+      { q: "35 ÷ 5", a: 7 },  { q: "16 + 25", a: 41 },{ q: "50 − 28", a: 22 },
+      { q: "4 × 7", a: 28 },  { q: "56 ÷ 7", a: 8 },  { q: "29 + 13", a: 42 },
+      { q: "45 − 19", a: 26 },{ q: "8 × 7", a: 56 },  { q: "64 ÷ 8", a: 8 },
+    ];
+
+    const GC = {
+      A: { bg: "#16a34a", light: "#dcfce7", text: "#14532d", ring: "#22c55e" },
+      B: { bg: "#2563eb", light: "#dbeafe", text: "#1e3a8a", ring: "#3b82f6" },
+      C: { bg: "#d97706", light: "#fef3c7", text: "#78350f", ring: "#f59e0b" },
+      D: { bg: "#dc2626", light: "#fee2e2", text: "#7f1d1d", ring: "#ef4444" },
+    };
+
+    const DEFAULT_TIMES = { A: 90, B: 65, C: 45, D: 25 };
+
+    function TimerRing({ timeLeft, total }) {
+      const r = 54, circ = 2 * Math.PI * r;
+      const pct = timeLeft / total;
+      const color = pct > 0.5 ? "#22c55e" : pct > 0.25 ? "#f59e0b" : "#ef4444";
+      return (
+        <svg width="140" height="140" style={{ transform: "rotate(-90deg)" }}>
+          <circle cx="70" cy="70" r={r} fill="none" stroke="#1e293b" strokeWidth="10" />
+          <circle cx="70" cy="70" r={r} fill="none" stroke={color} strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={`${circ * pct} ${circ}`}
+            style={{ transition: "stroke-dasharray 0.5s linear, stroke 0.3s" }} />
+        </svg>
+      );
+    }
+
+    function App() {
+      const [phase, setPhase] = useState("home");
+      const [groupTimes, setGroupTimes] = useState(DEFAULT_TIMES);
+      const [group, setGroup] = useState(null);
+      const [qIdx, setQIdx] = useState(0);
+      const [score, setScore] = useState(0);
+      const [answer, setAnswer] = useState("");
+      const [feedback, setFeedback] = useState(null);
+      const [timeLeft, setTimeLeft] = useState(0);
+      const [totalTime, setTotalTime] = useState(0);
+      const [shareUrl, setShareUrl] = useState(window.location.href);
+      const timerRef = useRef(null);
+      const inputRef = useRef(null);
+
+      const startQuiz = useCallback(() => {
+        const t = groupTimes[group];
+        setTimeLeft(t); setTotalTime(t); setQIdx(0);
+        setScore(0); setAnswer(""); setFeedback(null);
+        setPhase("quiz");
+      }, [group, groupTimes]);
+
+      useEffect(() => {
+        if (phase !== "quiz") return;
+        timerRef.current = setInterval(() => {
+          setTimeLeft(prev => {
+            if (prev <= 1) { clearInterval(timerRef.current); setPhase("results"); return 0; }
+            return prev - 1;
+          });
+        }, 1000);
+        return () => clearInterval(timerRef.current);
+      }, [phase]);
+
+      useEffect(() => { if (phase === "quiz") inputRef.current?.focus(); }, [phase, qIdx]);
+
+      const submitAnswer = () => {
+        if (!answer.trim()) return;
+        const correct = parseInt(answer.trim()) === QUESTIONS[qIdx].a;
+        setFeedback(correct ? "correct" : "wrong");
+        if (correct) setScore(s => s + 1);
+        setTimeout(() => {
+          setFeedback(null); setAnswer("");
+          if (qIdx + 1 >= QUESTIONS.length) { clearInterval(timerRef.current); setPhase("results"); }
+          else setQIdx(i => i + 1);
+        }, 600);
+      };
+
+      const col = group ? GC[group] : GC.A;
+
+      const s = {
+        root: { minHeight: "100vh", background: "#020617", fontFamily: "'DM Mono', monospace", color: "#e2e8f0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "20px" },
+        card: { background: "#0f172a", border: "1px solid #1e293b", borderRadius: "20px", padding: "40px 36px", maxWidth: "480px", width: "100%", boxShadow: "0 0 60px rgba(0,0,0,0.5)" },
+        h1: { fontFamily: "'Bebas Neue', sans-serif", fontSize: "52px", letterSpacing: "3px", color: "#f1f5f9", margin: 0, lineHeight: 1 },
+        sub: { color: "#64748b", fontSize: "13px", marginTop: "6px" },
+        btn: (bg, c = "#fff") => ({ background: bg, color: c, border: "none", borderRadius: "12px", padding: "14px 24px", fontSize: "16px", fontFamily: "'DM Mono', monospace", fontWeight: 500, cursor: "pointer", width: "100%", marginTop: "12px", letterSpacing: "0.5px" }),
+        gBtn: (g) => ({ background: group === g ? GC[g].bg : "#1e293b", color: group === g ? "#fff" : "#94a3b8", border: group === g ? `2px solid ${GC[g].ring}` : "2px solid #1e293b", borderRadius: "14px", padding: "18px", fontSize: "22px", fontFamily: "'Bebas Neue', sans-serif", letterSpacing: "2px", cursor: "pointer", flex: 1, textAlign: "center" }),
+        input: { background: "#1e293b", border: "2px solid #334155", borderRadius: "12px", color: "#f1f5f9", fontSize: "28px", fontFamily: "'DM Mono', monospace", padding: "16px 20px", width: "100%", textAlign: "center", outline: "none", marginTop: "20px", letterSpacing: "2px" },
+        tag: (c) => ({ background: c.light, color: c.text, borderRadius: "6px", padding: "2px 10px", fontSize: "12px", display: "inline-block" }),
+      };
+
+      // ── HOME ──────────────────────────────────────────────────────────
+      if (phase === "home") return (
+        <div style={s.root}><div style={s.card}>
+          <p style={s.sub}>RAE PRESENTATION GAME</p>
+          <h1 style={s.h1}>MATH QUIZ</h1>
+          <p style={{ color: "#475569", fontSize: "13px", marginTop: "12px", lineHeight: 1.6 }}>
+            30 questions · each group has a different time limit
+          </p>
+          <button style={s.btn("#2563eb")} onClick={() => setPhase("groupSelect")}>▶ START QUIZ</button>
+          <button style={s.btn("#1e293b", "#94a3b8")} onClick={() => setPhase("setup")}>⚙ PRESENTER SETUP</button>
+        </div></div>
+      );
+
+      // ── SETUP ─────────────────────────────────────────────────────────
+      if (phase === "setup") return (
+        <div style={s.root}><div style={s.card}>
+          <p style={s.sub}>PRESENTER</p>
+          <h1 style={{ ...s.h1, fontSize: "40px" }}>SETUP</h1>
+          <div style={{ marginTop: "28px" }}>
+            <p style={{ color: "#64748b", fontSize: "12px", marginBottom: "12px", letterSpacing: "1px" }}>
+              TIME LIMIT (seconds) PER GROUP
+            </p>
+            {["A","B","C","D"].map(g => (
+              <div key={g} style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "12px" }}>
+                <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: "24px", color: GC[g].ring, width: "24px" }}>{g}</span>
+                <input type="number"
+                  style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "8px", color: "#f1f5f9", fontFamily: "'DM Mono', monospace", fontSize: "15px", padding: "8px 12px", width: "70px", textAlign: "center", outline: "none" }}
+                  value={groupTimes[g]}
+                  onChange={e => setGroupTimes(t => ({ ...t, [g]: parseInt(e.target.value) || 0 }))} />
+                <span style={{ color: "#475569", fontSize: "12px" }}>seconds</span>
+              </div>
+            ))}
+          </div>
+          <hr style={{ border: "none", borderTop: "1px solid #1e293b", margin: "24px 0" }} />
+          <p style={{ color: "#64748b", fontSize: "12px", marginBottom: "8px", letterSpacing: "1px" }}>SHAREABLE LINK → QR CODE</p>
+          <input type="text" placeholder="Paste this page's URL…" value={shareUrl} onChange={e => setShareUrl(e.target.value)}
+            style={{ ...s.input, fontSize: "11px", textAlign: "left", padding: "10px 14px", marginTop: 0, wordBreak: "break-all" }} />
+          {shareUrl && (
+            <div style={{ textAlign: "center" }}>
+              <div style={{ background: "#fff", borderRadius: "12px", padding: "12px", display: "inline-block", marginTop: "16px" }}>
+                <img src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(shareUrl)}`} alt="QR Code" width={220} height={220} />
+              </div>
+              <p style={{ color: "#475569", fontSize: "11px", marginTop: "8px" }}>Students scan to open on their phone</p>
+            </div>
+          )}
+          <button style={s.btn("#1e293b", "#94a3b8")} onClick={() => setPhase("home")}>← BACK</button>
+        </div></div>
+      );
+
+      // ── GROUP SELECT ───────────────────────────────────────────────────
+      if (phase === "groupSelect") return (
+        <div style={s.root}><div style={s.card}>
+          <p style={s.sub}>SELECT YOUR</p>
+          <h1 style={s.h1}>GROUP</h1>
+          <div style={{ display: "flex", gap: "10px", marginTop: "28px" }}>
+            {["A","B","C","D"].map(g => (
+              <button key={g} style={s.gBtn(g)} onClick={() => setGroup(g)}>{g}</button>
+            ))}
+          </div>
+          {group && (
+            <div style={{ background: "#1e293b", borderRadius: "12px", padding: "16px", marginTop: "20px", textAlign: "center" }}>
+              <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: "18px", color: GC[group].ring, letterSpacing: "2px" }}>GROUP {group}</span>
+              <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: "12px" }}>
+                You have <span style={{ color: "#f1f5f9" }}>{groupTimes[group]} seconds</span> for 30 questions
+              </p>
+            </div>
+          )}
+          {group && <button style={s.btn(GC[group].bg)} onClick={startQuiz}>START →</button>}
+          <button style={s.btn("#1e293b", "#64748b")} onClick={() => setPhase("home")}>← BACK</button>
+        </div></div>
+      );
+
+      // ── QUIZ ──────────────────────────────────────────────────────────
+      if (phase === "quiz") {
+        const fbColor = feedback === "correct" ? "#22c55e" : feedback === "wrong" ? "#ef4444" : "transparent";
+        return (
+          <div style={s.root}><div style={{ ...s.card, textAlign: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+              <span style={s.tag(GC[group])}>GROUP {group}</span>
+              <span style={{ color: "#475569", fontSize: "12px" }}>{qIdx + 1} / {QUESTIONS.length}</span>
+              <span style={{ color: "#22c55e", fontSize: "13px" }}>✓ {score}</span>
+            </div>
+            <div style={{ position: "relative", display: "inline-block" }}>
+              <TimerRing timeLeft={timeLeft} total={totalTime} />
+              <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", fontFamily: "'Bebas Neue', sans-serif", fontSize: "36px", color: timeLeft <= 10 ? "#ef4444" : "#f1f5f9" }}>
+                {timeLeft}
+              </div>
+            </div>
+            <div style={{ background: "#1e293b", borderRadius: "4px", height: "4px", margin: "16px 0" }}>
+              <div style={{ background: col.ring, height: "4px", borderRadius: "4px", width: `${(qIdx / QUESTIONS.length) * 100}%`, transition: "width 0.3s" }} />
+            </div>
+            <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: "64px", letterSpacing: "4px", color: "#f1f5f9", lineHeight: 1, margin: "20px 0" }}>
+              {QUESTIONS[qIdx].q} = ?
+            </div>
+            <input ref={inputRef} type="number" inputMode="numeric"
+              style={{ ...s.input, borderColor: feedback === "correct" ? "#22c55e" : feedback === "wrong" ? "#ef4444" : "#334155", background: feedback ? fbColor + "22" : "#1e293b", transition: "border-color 0.2s, background 0.2s" }}
+              value={answer}
+              onChange={e => setAnswer(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && submitAnswer()}
+              placeholder="?" disabled={!!feedback} />
+            <button style={{ ...s.btn(col.bg), marginTop: "12px", opacity: answer ? 1 : 0.4 }}
+              onClick={submitAnswer} disabled={!answer || !!feedback}>
+              {feedback === "correct" ? "✓ CORRECT!" : feedback === "wrong" ? "✗ WRONG" : "SUBMIT →"}
+            </button>
+            <p style={{ color: "#334155", fontSize: "11px", marginTop: "10px" }}>press Enter to submit</p>
+          </div></div>
+        );
+      }
+
+      // ── RESULTS ───────────────────────────────────────────────────────
+      if (phase === "results") {
+        const answered = Math.min(qIdx + 1, QUESTIONS.length);
+        const pct = Math.round((score / answered) * 100);
+        return (
+          <div style={s.root}><div style={{ ...s.card, textAlign: "center" }}>
+            <span style={s.tag(GC[group])}>GROUP {group}</span>
+            <h1 style={{ ...s.h1, fontSize: "48px", marginTop: "12px" }}>
+              {timeLeft === 0 && qIdx < QUESTIONS.length - 1 ? "TIME'S UP!" : "FINISHED!"}
+            </h1>
+            <div style={{ background: "#1e293b", borderRadius: "16px", padding: "28px", margin: "24px 0" }}>
+              <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: "80px", color: GC[group].ring, lineHeight: 1 }}>
+                {score}<span style={{ fontSize: "32px", color: "#475569" }}>/ {answered}</span>
+              </div>
+              <p style={{ color: "#64748b", fontSize: "12px", margin: "4px 0 0", letterSpacing: "1px" }}>CORRECT ANSWERS</p>
+            </div>
+            <div style={{ display: "flex", gap: "10px", marginBottom: "24px" }}>
+              <div style={{ flex: 1, background: "#1e293b", borderRadius: "12px", padding: "14px" }}>
+                <p style={{ color: GC[group].ring, fontFamily: "'Bebas Neue', sans-serif", fontSize: "24px", margin: 0 }}>{groupTimes[group]}s</p>
+                <p style={{ color: "#475569", fontSize: "11px", margin: 0 }}>TIME LIMIT</p>
+              </div>
+              <div style={{ flex: 1, background: "#1e293b", borderRadius: "12px", padding: "14px" }}>
+                <p style={{ color: "#f1f5f9", fontFamily: "'Bebas Neue', sans-serif", fontSize: "24px", margin: 0 }}>{pct}%</p>
+                <p style={{ color: "#475569", fontSize: "11px", margin: 0 }}>ACCURACY</p>
+              </div>
+            </div>
+            <button style={s.btn(GC[group].bg)} onClick={() => { setPhase("groupSelect"); setGroup(null); }}>PLAY AGAIN</button>
+            <button style={s.btn("#1e293b", "#64748b")} onClick={() => setPhase("home")}>← HOME</button>
+          </div></div>
+        );
+      }
+
+      return null;
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
